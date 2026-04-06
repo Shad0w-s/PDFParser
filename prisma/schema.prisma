@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UploadStatus {
+  UPLOADING
+  PREPROCESSING
+  OCR_CRAWLING
+  SEGMENTING
+  REVIEW
+  FINALIZED
+  FAILED
+}
+
+model Upload {
+  id           String       @id @default(cuid())
+  originalName String
+  filePath     String
+  fileSize     Int
+  totalPages   Int          @default(0)
+  status       UploadStatus @default(UPLOADING)
+  errorMessage String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  pages        Page[]
+  segments     Segment[]
+  libraryItems LibraryItem[]
+}
+
+model Page {
+  id              String   @id @default(cuid())
+  uploadId        String
+  upload          Upload   @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  pageNumber      Int
+  isBlank         Boolean  @default(false)
+  isRemoved       Boolean  @default(false)
+  rotationApplied Int      @default(0)
+  contentDensity  Float?
+  ocrText         String?
+  ocrCompleted    Boolean  @default(false)
+  imagePath       String?
+
+  segmentId       String?
+  segment         Segment? @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([uploadId, pageNumber])
+  @@index([uploadId])
+  @@index([segmentId])
+}
+
+model Segment {
+  id          String @id @default(cuid())
+  uploadId    String
+  upload      Upload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  label       String
+  colorHex    String
+  sortOrder   Int      @default(0)
+  aiReasoning String?
+
+  pages       Page[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([uploadId])
+}
+
+model LibraryItem {
+  id             String @id @default(cuid())
+  uploadId       String
+  upload         Upload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  segmentLabel   String
+  fileName       String
+  filePath       String
+  pageCount      Int
+  fileSize       Int
+  sourcePages    Json
+  sourceFileName String
+
+  createdAt      DateTime @default(now())
+
+  @@index([uploadId])
+}
